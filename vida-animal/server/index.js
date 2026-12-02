@@ -1,9 +1,19 @@
 import 'dotenv/config'
 import express from 'express'
+import bcrypt from 'bcryptjs'
+import jwt from 'jsonwebtoken'
 import pool from './db.js'
 
 const app = express()
 app.use(express.json())
+
+const JWT_SECRET = process.env.JWT_SECRET
+if (!JWT_SECRET) {
+  console.warn('JWT_SECRET não está definido no .env; usando um segredo de demonstração.')
+}
+
+const segredo = JWT_SECRET || 'vida-animal-demonstracao'
+const validadeDoToken = '2h'
 
 // Códigos de erro do MySQL/driver que significam "o banco não respondeu".
 const errosDeBanco = new Set([
@@ -41,6 +51,64 @@ app.get('/api/animais', async (request, response, next) => {
   } catch (erro) {
     next(erro)
   }
+})
+
+// Confere e-mail e senha e devolve o token que o site guarda no localStorage.
+app.post('/api/login', async (request, response, next) => {
+  const email = String(request.body?.email ?? '').trim().toLowerCase()
+  const senha = String(request.body?.senha ?? '')
+
+  if (!email || !senha) {
+    response.status(400).json({ error: 'Informe e-mail e senha.' })
+    return
+  }
+
+  try {
+    const [linhas] = await pool.query(
+      `SELECT id_usuario, nome, email, senha_hash
+         FROM usuario
+        WHERE email = ? AND ativo = 1
+        LIMIT 1`,
+      [email],
+    )
+    const usuario = linhas[0]
+    const senhaConfere = usuario ? await bcrypt.compare(senha, usuario.senha_hash) : false
+
+    if (!senhaConfere) {
+      response.status(401).json({ error: 'E-mail ou senha inválidos.' })
+      return
+    }
+
+    const dados = { id_usuario: usuario.id_usuario, nome: usuario.nome, email: usuario.email }
+    const token = jwt.sign(dados, segredo, { expiresIn: validadeDoToken })
+    response.json({ token, usuario: dados })
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+// Middleware das rotas internas: sem token válido, 401 e o site volta ao login.
+function exigirToken(request, response, next) {
+  const cabecalho = request.headers.authorization || ''
+  const [tipo, token] = cabecalho.split(' ')
+
+  if (tipo !== 'Bearer' || !token) {
+    response.status(401).json({ error: 'Faça login para continuar.' })
+    return
+  }
+
+  try {
+    request.usuario = jwt.verify(token, segredo)
+    next()
+  } catch {
+    response.status(401).json({ error: 'Sessão expirada. Entre de novo.' })
+  }
+}
+
+// Rota de prova de que o token funciona.
+app.get('/api/eu', exigirToken, (request, response) => {
+  const { id_usuario, nome, email } = request.usuario
+  response.json({ usuario: { id_usuario, nome, email } })
 })
 
 app.use((request, response) => {

@@ -1,5 +1,5 @@
 import './style.css'
-import { pedir } from './api.js'
+import { pedir, lerToken, guardarToken, apagarToken } from './api.js'
 
 const app = document.querySelector('#app')
 
@@ -7,7 +7,12 @@ const paginas = {
   inicio: paginaInicio,
   animais: paginaAnimais,
   ajudar: paginaAjudar,
+  login: paginaLogin,
+  painel: paginaPainel,
 }
+
+// Mensagem que aparece em cima do formulário de login.
+let mensagemLogin = ''
 
 window.addEventListener('hashchange', desenhar)
 desenhar()
@@ -19,6 +24,21 @@ function paginaAtual() {
 
 function desenhar() {
   const nome = paginaAtual()
+  const conectado = Boolean(lerToken())
+
+  // O painel é área interna: sem token, manda para o login.
+  if (nome === 'painel' && !conectado) {
+    mensagemLogin = 'Entre com o usuário da ONG para abrir o painel.'
+    location.hash = '#login'
+    return
+  }
+
+  // Já conectado não precisa ver o formulário de novo.
+  if (nome === 'login' && conectado) {
+    location.hash = '#painel'
+    return
+  }
+
   app.innerHTML = `
     <header class="topo">
       <a class="marca" href="#inicio">Vida Animal</a>
@@ -26,6 +46,7 @@ function desenhar() {
         <a href="#inicio" class="${nome === 'inicio' ? 'ativo' : ''}">Início</a>
         <a href="#animais" class="${nome === 'animais' ? 'ativo' : ''}">Animais</a>
         <a href="#ajudar" class="${nome === 'ajudar' ? 'ativo' : ''}">Como ajudar</a>
+        ${menuConta(nome, conectado)}
       </nav>
     </header>
     <main>
@@ -35,9 +56,36 @@ function desenhar() {
       <p>Vida Animal · proteção e adoção responsável</p>
     </footer>
   `
+
   if (nome === 'animais') {
     carregarAnimais()
+  } else if (nome === 'login') {
+    iniciarLogin()
+  } else if (nome === 'painel') {
+    carregarPainel()
   }
+
+  const botaoSair = document.querySelector('#sair')
+  if (botaoSair) {
+    botaoSair.addEventListener('click', sair)
+  }
+}
+
+function menuConta(nome, conectado) {
+  if (!conectado) {
+    return `<a href="#login" class="${nome === 'login' ? 'ativo' : ''}">Entrar</a>`
+  }
+  return `
+    <a href="#painel" class="${nome === 'painel' ? 'ativo' : ''}">Painel</a>
+    <button type="button" class="sair" id="sair">Sair</button>
+  `
+}
+
+function sair() {
+  apagarToken()
+  mensagemLogin = ''
+  location.hash = '#inicio'
+  desenhar()
 }
 
 function paginaInicio() {
@@ -99,6 +147,110 @@ function paginaAjudar() {
       </ul>
     </section>
   `
+}
+
+function paginaLogin() {
+  return `
+    <section class="bloco bloco-estreito">
+      <p class="etiqueta">Área da equipe</p>
+      <h1>Entrar</h1>
+      <p class="introducao">Só quem cuida dos cadastros da ONG entra aqui.</p>
+      <form class="formulario" id="form-login" novalidate>
+        <p class="aviso" id="aviso-login">${escapar(mensagemLogin)}</p>
+        <label for="email">E-mail</label>
+        <input id="email" name="email" type="email" autocomplete="username" required />
+        <label for="senha">Senha</label>
+        <input id="senha" name="senha" type="password" autocomplete="current-password" required />
+        <button type="submit">Entrar</button>
+      </form>
+      <p class="dica-demo">
+        Usuário de demonstração: voluntario@vidaanimal.org · senha vidaanimal123
+      </p>
+    </section>
+  `
+}
+
+function paginaPainel() {
+  return `
+    <section class="bloco">
+      <p class="etiqueta">Área interna</p>
+      <h1>Painel</h1>
+      <p class="aviso" id="aviso-painel"></p>
+      <div id="dados-painel">
+        <p class="carregando">Carregando seus dados...</p>
+      </div>
+      <h2>Próximas telas</h2>
+      <p>
+        Por enquanto o painel só confirma o login. Os cadastros de doadores,
+        doações, tipos, raças, animais e apadrinhamentos entram nas próximas etapas,
+        todos gravando no banco.
+      </p>
+    </section>
+  `
+}
+
+function iniciarLogin() {
+  const formulario = document.querySelector('#form-login')
+  if (!formulario) return
+
+  const aviso = document.querySelector('#aviso-login')
+  const botao = formulario.querySelector('button')
+
+  formulario.addEventListener('submit', async (evento) => {
+    evento.preventDefault()
+
+    const email = formulario.email.value.trim()
+    const senha = formulario.senha.value
+
+    if (!email || !senha) {
+      aviso.textContent = 'Preencha o e-mail e a senha.'
+      return
+    }
+
+    botao.disabled = true
+    botao.textContent = 'Entrando...'
+
+    try {
+      const dados = await pedir('/login', { metodo: 'POST', corpo: { email, senha } })
+      guardarToken(dados.token)
+      mensagemLogin = ''
+      location.hash = '#painel'
+    } catch (erro) {
+      aviso.textContent = erro.message
+      botao.disabled = false
+      botao.textContent = 'Entrar'
+    }
+  })
+}
+
+async function carregarPainel() {
+  const alvo = document.querySelector('#dados-painel')
+  const aviso = document.querySelector('#aviso-painel')
+  if (!alvo) return
+
+  try {
+    const { usuario } = await pedir('/eu', { comToken: true })
+    if (paginaAtual() !== 'painel') return
+
+    alvo.innerHTML = `
+      <p class="saudacao">Olá, ${escapar(usuario.nome)}.</p>
+      <p>
+        Você está conectado como <strong>${escapar(usuario.email)}</strong>.
+        Este dado veio da rota protegida <code>GET /api/eu</code>, que só responde
+        com o token de login.
+      </p>
+    `
+  } catch (erro) {
+    if (erro.status === 401) {
+      apagarToken()
+      mensagemLogin = 'Sua sessão expirou. Entre de novo.'
+      location.hash = '#login'
+      desenhar()
+      return
+    }
+    aviso.textContent = erro.message
+    alvo.innerHTML = ''
+  }
 }
 
 async function carregarAnimais() {
