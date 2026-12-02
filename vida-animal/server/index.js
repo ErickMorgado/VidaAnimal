@@ -11,11 +11,9 @@ const JWT_SECRET = process.env.JWT_SECRET
 if (!JWT_SECRET) {
   console.warn('JWT_SECRET não está definido no .env; usando um segredo de demonstração.')
 }
-
 const segredo = JWT_SECRET || 'vida-animal-demonstracao'
 const validadeDoToken = '2h'
 
-// Códigos de erro do MySQL/driver que significam "o banco não respondeu".
 const errosDeBanco = new Set([
   'ECONNREFUSED',
   'ENOTFOUND',
@@ -25,69 +23,6 @@ const errosDeBanco = new Set([
   'ER_NO_SUCH_TABLE',
 ])
 
-app.get('/api/health', (request, response) => {
-  response.json({ status: 'ok' })
-})
-
-// Lista pública: só animais ativos que ainda estão no abrigo (sem data de saída).
-app.get('/api/animais', async (request, response, next) => {
-  try {
-    const [animais] = await pool.query(
-      `SELECT a.id_animal,
-              a.nome,
-              a.descricao,
-              a.imagem_url,
-              a.data_entrada,
-              t.nome AS tipo,
-              r.nome AS raca
-         FROM animal a
-         JOIN animal_tipo t ON t.id_animal_tipo = a.id_animal_tipo
-         LEFT JOIN animal_raca r ON r.id_animal_raca = a.id_animal_raca
-        WHERE a.ativo = 1
-          AND a.data_saida IS NULL
-        ORDER BY a.data_entrada DESC, a.nome`,
-    )
-    response.json(animais)
-  } catch (erro) {
-    next(erro)
-  }
-})
-
-// Confere e-mail e senha e devolve o token que o site guarda no localStorage.
-app.post('/api/login', async (request, response, next) => {
-  const email = String(request.body?.email ?? '').trim().toLowerCase()
-  const senha = String(request.body?.senha ?? '')
-
-  if (!email || !senha) {
-    response.status(400).json({ error: 'Informe e-mail e senha.' })
-    return
-  }
-
-  try {
-    const [linhas] = await pool.query(
-      `SELECT id_usuario, nome, email, senha_hash
-         FROM usuario
-        WHERE email = ? AND ativo = 1
-        LIMIT 1`,
-      [email],
-    )
-    const usuario = linhas[0]
-    const senhaConfere = usuario ? await bcrypt.compare(senha, usuario.senha_hash) : false
-
-    if (!senhaConfere) {
-      response.status(401).json({ error: 'E-mail ou senha inválidos.' })
-      return
-    }
-
-    const dados = { id_usuario: usuario.id_usuario, nome: usuario.nome, email: usuario.email }
-    const token = jwt.sign(dados, segredo, { expiresIn: validadeDoToken })
-    response.json({ token, usuario: dados })
-  } catch (erro) {
-    next(erro)
-  }
-})
-
-// Middleware das rotas internas: sem token válido, 401 e o site volta ao login.
 function exigirToken(request, response, next) {
   const cabecalho = request.headers.authorization || ''
   const [tipo, token] = cabecalho.split(' ')
@@ -105,10 +40,190 @@ function exigirToken(request, response, next) {
   }
 }
 
-// Rota de prova de que o token funciona.
+function idValido(valor) {
+  return /^\d+$/.test(String(valor)) && Number(valor) > 0
+}
+
+function dadosDoador(body = {}) {
+  return {
+    nome: String(body.nome ?? '').trim(),
+    email: String(body.email ?? '').trim() || null,
+    telefone: String(body.telefone ?? '').trim() || null,
+  }
+}
+
+function emailValido(email) {
+  return !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+}
+
+
+app.get('/api/health', (request, response) => {
+  response.json({ status: 'ok' })
+})
+
+// Lista pública: só animais ativos que ainda estão no abrigo (sem data de saída).
+app.get('/api/animais', async (request, response, next) => {
+  try {
+    const [animais] = await pool.query(
+      `SELECT a.id_animal, a.nome, a.descricao, a.imagem_url, a.data_entrada,
+              t.nome AS tipo, r.nome AS raca
+         FROM animal a
+         JOIN animal_tipo t ON t.id_animal_tipo = a.id_animal_tipo
+         LEFT JOIN animal_raca r ON r.id_animal_raca = a.id_animal_raca
+        WHERE a.ativo = 1 AND a.data_saida IS NULL
+        ORDER BY a.data_entrada DESC, a.nome`,
+    )
+    response.json(animais)
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+app.post('/api/login', async (request, response, next) => {
+  const email = String(request.body?.email ?? '').trim().toLowerCase()
+  const senha = String(request.body?.senha ?? '')
+  if (!email || !senha) {
+    response.status(400).json({ error: 'Informe e-mail e senha.' })
+    return
+  }
+
+  try {
+    const [linhas] = await pool.query(
+      `SELECT id_usuario, nome, email, senha_hash
+         FROM usuario WHERE email = ? AND ativo = 1 LIMIT 1`,
+      [email],
+    )
+    const usuario = linhas[0]
+    const senhaConfere = usuario ? await bcrypt.compare(senha, usuario.senha_hash) : false
+    if (!senhaConfere) {
+      response.status(401).json({ error: 'E-mail ou senha inválidos.' })
+      return
+    }
+
+    const dados = { id_usuario: usuario.id_usuario, nome: usuario.nome, email: usuario.email }
+    const token = jwt.sign(dados, segredo, { expiresIn: validadeDoToken })
+    response.json({ token, usuario: dados })
+  } catch (erro) {
+    next(erro)
+  }
+})
+
 app.get('/api/eu', exigirToken, (request, response) => {
   const { id_usuario, nome, email } = request.usuario
   response.json({ usuario: { id_usuario, nome, email } })
+})
+
+// Etapa 4 — CRUD de doadores. Todas as rotas exigem JWT.
+app.get('/api/doadores', exigirToken, async (request, response, next) => {
+  try {
+    const [doadores] = await pool.query(
+      `SELECT id_doador, nome, email, telefone
+         FROM doador WHERE ativo = 1 ORDER BY nome, id_doador`,
+    )
+    response.json(doadores)
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+app.get('/api/doadores/:id', exigirToken, async (request, response, next) => {
+  if (!idValido(request.params.id)) {
+    response.status(400).json({ error: 'Identificador de doador inválido.' })
+    return
+  }
+  try {
+    const [linhas] = await pool.execute(
+      `SELECT id_doador, nome, email, telefone
+         FROM doador WHERE id_doador = ? AND ativo = 1`,
+      [request.params.id],
+    )
+    if (!linhas[0]) {
+      response.status(404).json({ error: 'Doador não encontrado.' })
+      return
+    }
+    response.json(linhas[0])
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+app.post('/api/doadores', exigirToken, async (request, response, next) => {
+  const doador = dadosDoador(request.body)
+  if (!doador.nome) {
+    response.status(400).json({ error: 'Informe o nome do doador.' })
+    return
+  }
+  if (!emailValido(doador.email)) {
+    response.status(400).json({ error: 'Informe um e-mail válido.' })
+    return
+  }
+  try {
+    const [resultado] = await pool.execute(
+      'INSERT INTO doador (nome, email, telefone) VALUES (?, ?, ?)',
+      [doador.nome, doador.email, doador.telefone],
+    )
+    const [linhas] = await pool.execute(
+      'SELECT id_doador, nome, email, telefone FROM doador WHERE id_doador = ?',
+      [resultado.insertId],
+    )
+    response.status(201).json(linhas[0])
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+app.put('/api/doadores/:id', exigirToken, async (request, response, next) => {
+  if (!idValido(request.params.id)) {
+    response.status(400).json({ error: 'Identificador de doador inválido.' })
+    return
+  }
+  const doador = dadosDoador(request.body)
+  if (!doador.nome) {
+    response.status(400).json({ error: 'Informe o nome do doador.' })
+    return
+  }
+  if (!emailValido(doador.email)) {
+    response.status(400).json({ error: 'Informe um e-mail válido.' })
+    return
+  }
+  try {
+    await pool.execute(
+      `UPDATE doador SET nome = ?, email = ?, telefone = ?
+        WHERE id_doador = ? AND ativo = 1`,
+      [doador.nome, doador.email, doador.telefone, request.params.id],
+    )
+    const [linhas] = await pool.execute(
+      'SELECT id_doador, nome, email, telefone FROM doador WHERE id_doador = ? AND ativo = 1',
+      [request.params.id],
+    )
+    if (!linhas[0]) {
+      response.status(404).json({ error: 'Doador não encontrado.' })
+      return
+    }
+    response.json(linhas[0])
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+app.delete('/api/doadores/:id', exigirToken, async (request, response, next) => {
+  if (!idValido(request.params.id)) {
+    response.status(400).json({ error: 'Identificador de doador inválido.' })
+    return
+  }
+  try {
+    const [resultado] = await pool.execute(
+      'DELETE FROM doador WHERE id_doador = ? AND ativo = 1',
+      [request.params.id],
+    )
+    if (!resultado.affectedRows) {
+      response.status(404).json({ error: 'Doador não encontrado.' })
+      return
+    }
+    response.json({ message: 'Doador excluído.' })
+  } catch (erro) {
+    next(erro)
+  }
 })
 
 app.use((request, response) => {
@@ -118,6 +233,21 @@ app.use((request, response) => {
 app.use((erro, request, response, next) => {
   if (erro.type === 'entity.parse.failed') {
     response.status(400).json({ error: 'JSON inválido no corpo da requisição.' })
+    return
+  }
+  if (erro.code === 'ER_DUP_ENTRY') {
+    // Mantém a mensagem original da restrição UNIQUE para o e-mail do doador.
+    response.status(409).json({ error: erro.sqlMessage || 'Valor duplicado em campo único.' })
+    return
+  }
+  if (erro.code === 'ER_ROW_IS_REFERENCED_2') {
+    response.status(409).json({
+      error: 'Este doador tem doações e não pode ser excluído.',
+    })
+    return
+  }
+  if (erro.code === 'ER_NO_REFERENCED_ROW_2') {
+    response.status(400).json({ error: 'O doador selecionado não existe ou não está disponível.' })
     return
   }
   if (errosDeBanco.has(erro.code)) {

@@ -1,5 +1,6 @@
 import './style.css'
 import { pedir, lerToken, guardarToken, apagarToken } from './api.js'
+import { paginaDoadores, iniciarDoadores } from './cadastros.js'
 
 const app = document.querySelector('#app')
 
@@ -9,6 +10,7 @@ const paginas = {
   ajudar: paginaAjudar,
   login: paginaLogin,
   painel: paginaPainel,
+  doadores: paginaDoadores,
 }
 
 // Mensagem que aparece em cima do formulário de login.
@@ -27,7 +29,7 @@ function desenhar() {
   const conectado = Boolean(lerToken())
 
   // O painel é área interna: sem token, manda para o login.
-  if (nome === 'painel' && !conectado) {
+  if (['painel', 'doadores'].includes(nome) && !conectado) {
     mensagemLogin = 'Entre com o usuário da ONG para abrir o painel.'
     location.hash = '#login'
     return
@@ -63,6 +65,8 @@ function desenhar() {
     iniciarLogin()
   } else if (nome === 'painel') {
     carregarPainel()
+  } else if (nome === 'doadores') {
+    iniciarDoadores(sessaoExpirada)
   }
 
   const botaoSair = document.querySelector('#sair')
@@ -77,8 +81,16 @@ function menuConta(nome, conectado) {
   }
   return `
     <a href="#painel" class="${nome === 'painel' ? 'ativo' : ''}">Painel</a>
+    <a href="#doadores" class="${nome === 'doadores' ? 'ativo' : ''}">Doadores</a>
     <button type="button" class="sair" id="sair">Sair</button>
   `
+}
+
+function sessaoExpirada() {
+  apagarToken()
+  mensagemLogin = 'Sua sessão expirou. Entre de novo.'
+  location.hash = '#login'
+  desenhar()
 }
 
 function sair() {
@@ -179,12 +191,11 @@ function paginaPainel() {
       <div id="dados-painel">
         <p class="carregando">Carregando seus dados...</p>
       </div>
-      <h2>Próximas telas</h2>
-      <p>
-        Por enquanto o painel só confirma o login. Os cadastros de doadores,
-        doações, tipos, raças, animais e apadrinhamentos entram nas próximas etapas,
-        todos gravando no banco.
-      </p>
+      <h2>Cadastros</h2>
+      <p>Gerencie os contatos de quem apoia a ONG.</p>
+      <div class="atalhos-painel">
+        <a class="botao-link" href="#doadores">Gerenciar doadores</a>
+      </div>
     </section>
   `
 }

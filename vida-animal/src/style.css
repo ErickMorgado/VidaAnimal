@@ -248,7 +248,24 @@ main {
   font: inherit;
 }
 
+.formulario select,
+.formulario textarea {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--texto);
+  font: inherit;
+}
+
 .formulario input:focus {
+  outline: 2px solid var(--verde);
+  outline-offset: 1px;
+}
+
+.formulario select:focus,
+.formulario textarea:focus {
   outline: 2px solid var(--verde);
   outline-offset: 1px;
 }
@@ -271,6 +288,100 @@ main {
 .formulario button:disabled {
   opacity: 0.7;
   cursor: progress;
+}
+
+.acoes-formulario,
+.atalhos-painel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.formulario .acoes-formulario button {
+  width: fit-content;
+}
+
+.formulario button.secundario,
+button.secundario {
+  border: 1px solid var(--borda);
+  background: #f4f7f2;
+  color: var(--texto);
+}
+
+.formulario button.secundario:hover,
+button.secundario:hover {
+  background: #e8efe9;
+}
+
+button.perigo {
+  border: 1px solid #e3c2c2;
+  background: #fdf1f1;
+  color: var(--erro);
+}
+
+button.perigo:hover {
+  background: #f8e3e3;
+}
+
+.pequeno {
+  padding: 6px 9px;
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.titulo-lista {
+  margin: 28px 0 12px;
+}
+
+.tabela-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.tabela-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.95rem;
+}
+
+.tabela-wrap th,
+.tabela-wrap td {
+  padding: 10px 9px;
+  border-bottom: 1px solid var(--borda);
+  vertical-align: top;
+}
+
+.tabela-wrap th {
+  color: var(--verde-escuro);
+  background: #f3f7f3;
+}
+
+.tabela-wrap td[colspan] {
+  color: var(--muted);
+}
+
+.acoes-linha {
+  white-space: nowrap;
+}
+
+.atalhos-painel {
+  margin-top: 16px;
+}
+
+.botao-link {
+  display: inline-block;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--verde);
+  color: #fff;
+  text-decoration: none;
+}
+
+.botao-link:hover {
+  background: var(--verde-escuro);
 }
 
 .formulario .aviso {
