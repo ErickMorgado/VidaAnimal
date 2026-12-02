@@ -1,6 +1,6 @@
 import './style.css'
 import { pedir, lerToken, guardarToken, apagarToken } from './api.js'
-import { paginaDoadores, iniciarDoadores } from './cadastros.js'
+import { paginaDoadores, paginaDoacoes, iniciarDoadores, iniciarDoacoes } from './cadastros.js'
 
 const app = document.querySelector('#app')
 
@@ -11,6 +11,7 @@ const paginas = {
   login: paginaLogin,
   painel: paginaPainel,
   doadores: paginaDoadores,
+  doacoes: paginaDoacoes,
 }
 
 // Mensagem que aparece em cima do formulário de login.
@@ -29,7 +30,7 @@ function desenhar() {
   const conectado = Boolean(lerToken())
 
   // O painel é área interna: sem token, manda para o login.
-  if (['painel', 'doadores'].includes(nome) && !conectado) {
+  if (['painel', 'doadores', 'doacoes'].includes(nome) && !conectado) {
     mensagemLogin = 'Entre com o usuário da ONG para abrir o painel.'
     location.hash = '#login'
     return
@@ -67,6 +68,8 @@ function desenhar() {
     carregarPainel()
   } else if (nome === 'doadores') {
     iniciarDoadores(sessaoExpirada)
+  } else if (nome === 'doacoes') {
+    iniciarDoacoes(sessaoExpirada)
   }
 
   const botaoSair = document.querySelector('#sair')
@@ -82,6 +85,7 @@ function menuConta(nome, conectado) {
   return `
     <a href="#painel" class="${nome === 'painel' ? 'ativo' : ''}">Painel</a>
     <a href="#doadores" class="${nome === 'doadores' ? 'ativo' : ''}">Doadores</a>
+    <a href="#doacoes" class="${nome === 'doacoes' ? 'ativo' : ''}">Doações</a>
     <button type="button" class="sair" id="sair">Sair</button>
   `
 }
@@ -192,9 +196,10 @@ function paginaPainel() {
         <p class="carregando">Carregando seus dados...</p>
       </div>
       <h2>Cadastros</h2>
-      <p>Gerencie os contatos de quem apoia a ONG.</p>
+      <p>Gerencie os contatos de quem apoia a ONG e registre cada contribuição recebida.</p>
       <div class="atalhos-painel">
         <a class="botao-link" href="#doadores">Gerenciar doadores</a>
+        <a class="botao-link" href="#doacoes">Gerenciar doações</a>
       </div>
     </section>
   `

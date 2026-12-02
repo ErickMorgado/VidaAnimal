@@ -56,6 +56,37 @@ function emailValido(email) {
   return !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
 
+function dadosDoacao(body = {}) {
+  const valor = String(body.valor ?? '').trim().replace(',', '.')
+  const idDoador = Number(body.id_doador)
+  const data = String(body.data_doacao ?? '').trim()
+  const dataValida = /^\d{4}-\d{2}-\d{2}$/.test(data)
+    && !Number.isNaN(Date.parse(`${data}T00:00:00Z`))
+    && new Date(`${data}T00:00:00Z`).toISOString().slice(0, 10) === data
+  const valorNumerico = Number(valor)
+
+  if (!Number.isInteger(idDoador) || idDoador <= 0) {
+    return { erro: 'Selecione um doador válido.' }
+  }
+  if (!dataValida) {
+    return { erro: 'Informe uma data de doação válida.' }
+  }
+  if (valor === '' || !Number.isFinite(valorNumerico) || valorNumerico < 0) {
+    return { erro: 'O valor da doação precisa ser um número igual ou maior que zero.' }
+  }
+  if (valorNumerico > 99999999.99 || !/^\d+(\.\d{1,2})?$/.test(valor)) {
+    return { erro: 'Informe um valor válido com até duas casas decimais.' }
+  }
+
+  return {
+    dados: {
+      id_doador: idDoador,
+      data_doacao: data,
+      valor: valorNumerico,
+      descricao: String(body.descricao ?? '').trim() || null,
+    },
+  }
+}
 
 app.get('/api/health', (request, response) => {
   response.json({ status: 'ok' })
@@ -221,6 +252,119 @@ app.delete('/api/doadores/:id', exigirToken, async (request, response, next) => 
       return
     }
     response.json({ message: 'Doador excluído.' })
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+// Etapa 5 — CRUD de doações, mantendo o relacionamento com o doador.
+app.get('/api/doacoes', exigirToken, async (request, response, next) => {
+  try {
+    const [doacoes] = await pool.query(
+      `SELECT d.id_doacao, d.id_doador, do.nome AS doador,
+              d.data_doacao, d.valor, d.descricao
+         FROM doacao d
+         JOIN doador do ON do.id_doador = d.id_doador
+        ORDER BY d.data_doacao DESC, d.id_doacao DESC`,
+    )
+    response.json(doacoes)
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+app.get('/api/doacoes/:id', exigirToken, async (request, response, next) => {
+  if (!idValido(request.params.id)) {
+    response.status(400).json({ error: 'Identificador de doação inválido.' })
+    return
+  }
+  try {
+    const [linhas] = await pool.execute(
+      `SELECT d.id_doacao, d.id_doador, do.nome AS doador,
+              d.data_doacao, d.valor, d.descricao
+         FROM doacao d
+         JOIN doador do ON do.id_doador = d.id_doador
+        WHERE d.id_doacao = ?`,
+      [request.params.id],
+    )
+    if (!linhas[0]) {
+      response.status(404).json({ error: 'Doação não encontrada.' })
+      return
+    }
+    response.json(linhas[0])
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+app.post('/api/doacoes', exigirToken, async (request, response, next) => {
+  const validacao = dadosDoacao(request.body)
+  if (validacao.erro) {
+    response.status(400).json({ error: validacao.erro })
+    return
+  }
+  const doacao = validacao.dados
+  try {
+    const [resultado] = await pool.execute(
+      `INSERT INTO doacao (id_doador, data_doacao, valor, descricao)
+       VALUES (?, ?, ?, ?)`,
+      [doacao.id_doador, doacao.data_doacao, doacao.valor, doacao.descricao],
+    )
+    response.status(201).json({ id_doacao: resultado.insertId, ...doacao })
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+app.put('/api/doacoes/:id', exigirToken, async (request, response, next) => {
+  if (!idValido(request.params.id)) {
+    response.status(400).json({ error: 'Identificador de doação inválido.' })
+    return
+  }
+  const validacao = dadosDoacao(request.body)
+  if (validacao.erro) {
+    response.status(400).json({ error: validacao.erro })
+    return
+  }
+  const doacao = validacao.dados
+  try {
+    const [resultado] = await pool.execute(
+      `UPDATE doacao
+          SET id_doador = ?, data_doacao = ?, valor = ?, descricao = ?
+        WHERE id_doacao = ?`,
+      [doacao.id_doador, doacao.data_doacao, doacao.valor, doacao.descricao, request.params.id],
+    )
+    if (!resultado.affectedRows) {
+      const [existentes] = await pool.execute(
+        'SELECT id_doacao FROM doacao WHERE id_doacao = ?',
+        [request.params.id],
+      )
+      if (!existentes[0]) {
+        response.status(404).json({ error: 'Doação não encontrada.' })
+        return
+      }
+    }
+    response.json({ id_doacao: Number(request.params.id), ...doacao })
+  } catch (erro) {
+    next(erro)
+  }
+})
+
+app.delete('/api/doacoes/:id', exigirToken, async (request, response, next) => {
+  if (!idValido(request.params.id)) {
+    response.status(400).json({ error: 'Identificador de doação inválido.' })
+    return
+  }
+  try {
+    const [resultado] = await pool.execute(
+      'DELETE FROM doacao WHERE id_doacao = ?',
+      [request.params.id],
+    )
+    if (!resultado.affectedRows) {
+      response.status(404).json({ error: 'Doação não encontrada.' })
+      return
+    }
+    response.json({ message: 'Doação excluída.' })
   } catch (erro) {
     next(erro)
   }
