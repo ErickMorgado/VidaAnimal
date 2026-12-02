@@ -1,4 +1,5 @@
 import './style.css'
+import { pedir } from './api.js'
 
 const app = document.querySelector('#app')
 
@@ -18,7 +19,6 @@ function paginaAtual() {
 
 function desenhar() {
   const nome = paginaAtual()
-
   app.innerHTML = `
     <header class="topo">
       <a class="marca" href="#inicio">Vida Animal</a>
@@ -35,6 +35,9 @@ function desenhar() {
       <p>Vida Animal · proteção e adoção responsável</p>
     </footer>
   `
+  if (nome === 'animais') {
+    carregarAnimais()
+  }
 }
 
 function paginaInicio() {
@@ -69,7 +72,14 @@ function paginaAnimais() {
   return `
     <section class="bloco">
       <h1>Animais</h1>
-      <p id="lista-animais">Carregando a lista...</p>
+      <p class="introducao">
+        Estes são os animais que estão no abrigo e procuram um lar. A lista vem
+        do banco de dados da ONG.
+      </p>
+      <p class="aviso" id="aviso-animais"></p>
+      <div class="grade-animais" id="lista-animais">
+        <p class="carregando">Carregando a lista...</p>
+      </div>
     </section>
   `
 }
@@ -89,4 +99,60 @@ function paginaAjudar() {
       </ul>
     </section>
   `
+}
+
+async function carregarAnimais() {
+  const lista = document.querySelector('#lista-animais')
+  const aviso = document.querySelector('#aviso-animais')
+  if (!lista || !aviso) return
+
+  try {
+    const animais = await pedir('/animais')
+    if (paginaAtual() !== 'animais') return
+
+    if (animais.length === 0) {
+      lista.innerHTML = '<p class="vazio">Nenhum animal disponível para adoção no momento.</p>'
+      return
+    }
+
+    lista.innerHTML = animais.map(cardAnimal).join('')
+  } catch (erro) {
+    if (paginaAtual() !== 'animais') return
+    lista.innerHTML = ''
+    aviso.textContent = erro.message
+  }
+}
+
+function cardAnimal(animal) {
+  const foto = animal.imagem_url
+    ? `<img src="${escapar(animal.imagem_url)}" alt="Foto de ${escapar(animal.nome)}" loading="lazy" />`
+    : '<p class="sem-foto">Sem foto</p>'
+  const raca = animal.raca ? ` · ${escapar(animal.raca)}` : ''
+
+  return `
+    <article class="card-animal">
+      ${foto}
+      <div class="card-animal-texto">
+        <h2>${escapar(animal.nome)}</h2>
+        <p class="etiqueta">${escapar(animal.tipo)}${raca}</p>
+        ${animal.descricao ? `<p>${escapar(animal.descricao)}</p>` : ''}
+        <p class="data">No abrigo desde ${formatarData(animal.data_entrada)}</p>
+      </div>
+    </article>
+  `
+}
+
+function formatarData(valor) {
+  if (!valor) return '—'
+  const [ano, mes, dia] = String(valor).slice(0, 10).split('-')
+  return `${dia}/${mes}/${ano}`
+}
+
+function escapar(texto) {
+  return String(texto ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
 }

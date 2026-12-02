@@ -128,6 +128,83 @@ main {
   margin-top: 6px;
 }
 
+.introducao {
+  color: var(--muted);
+  margin: 0;
+}
+
+.aviso {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #e3c2c2;
+  border-radius: 6px;
+  background: #fdf1f1;
+  color: var(--erro);
+}
+
+.aviso:empty {
+  display: none;
+}
+
+.grade-animais {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.card-animal {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.card-animal img,
+.card-animal .sem-foto {
+  width: 100%;
+  height: 180px;
+  display: block;
+  object-fit: cover;
+  background: #e6eee8;
+}
+
+.card-animal .sem-foto {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.card-animal-texto {
+  padding: 14px 16px 16px;
+}
+
+.card-animal-texto p {
+  margin: 0 0 8px;
+}
+
+.card-animal-texto .etiqueta {
+  margin-bottom: 8px;
+  color: var(--verde);
+}
+
+.card-animal-texto .data {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.carregando,
+.vazio {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  margin: 0;
+}
+
 @media (max-width: 700px) {
   .topo {
     flex-direction: column;

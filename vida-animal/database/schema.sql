@@ -71,6 +71,7 @@ CREATE TABLE animal (
     id_animal_tipo INT NOT NULL,
     id_animal_raca INT,
     descricao TEXT,
+    imagem_url VARCHAR(255) NULL,
     data_entrada DATE NOT NULL,
     data_saida DATE,
     criado_em TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
