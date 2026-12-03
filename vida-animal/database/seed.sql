@@ -71,4 +71,4 @@ INSERT INTO doacao (id_doacao, id_doador, data_doacao, valor, descricao) VALUES
 INSERT INTO apadrinhamento (id_doador, id_animal, data_inicio, data_fim, ativo) VALUES
 (1, 2, '2024-05-10', NULL, TRUE),
 (2, 1, '2024-03-20', NULL, TRUE),
-(3, 3, '2024-01-05', '2024-06-30', TRUE);
+(3, 3, '2024-01-05', '2024-06-30', FALSE);

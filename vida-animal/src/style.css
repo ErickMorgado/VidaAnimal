@@ -162,6 +162,12 @@ main {
   display: none;
 }
 
+.aviso.aviso-sucesso {
+  border-color: #b9d8c2;
+  background: #eff8f1;
+  color: var(--verde-escuro);
+}
+
 .grade-animais {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -236,6 +242,17 @@ main {
   margin-top: 12px;
   font-size: 0.9rem;
   color: var(--muted);
+}
+
+.formulario label.linha-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.formulario .linha-checkbox input {
+  width: auto;
+  margin: 0;
 }
 
 .formulario input {

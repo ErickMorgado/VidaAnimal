@@ -1,6 +1,10 @@
 import './style.css'
 import { pedir, lerToken, guardarToken, apagarToken } from './api.js'
 import { paginaDoadores, paginaDoacoes, iniciarDoadores, iniciarDoacoes } from './cadastros.js'
+import {
+  paginaTipos, paginaRacas, paginaAnimaisAdmin, paginaApadrinhamentos,
+  iniciarTipos, iniciarRacas, iniciarAnimaisAdmin, iniciarApadrinhamentos,
+} from './cadastros-animais.js'
 
 const app = document.querySelector('#app')
 
@@ -12,6 +16,10 @@ const paginas = {
   painel: paginaPainel,
   doadores: paginaDoadores,
   doacoes: paginaDoacoes,
+  tipos: paginaTipos,
+  racas: paginaRacas,
+  'animais-admin': paginaAnimaisAdmin,
+  apadrinhamentos: paginaApadrinhamentos,
 }
 
 // Mensagem que aparece em cima do formulário de login.
@@ -30,7 +38,7 @@ function desenhar() {
   const conectado = Boolean(lerToken())
 
   // O painel é área interna: sem token, manda para o login.
-  if (['painel', 'doadores', 'doacoes'].includes(nome) && !conectado) {
+  if (['painel', 'doadores', 'doacoes', 'tipos', 'racas', 'animais-admin', 'apadrinhamentos'].includes(nome) && !conectado) {
     mensagemLogin = 'Entre com o usuário da ONG para abrir o painel.'
     location.hash = '#login'
     return
@@ -70,6 +78,14 @@ function desenhar() {
     iniciarDoadores(sessaoExpirada)
   } else if (nome === 'doacoes') {
     iniciarDoacoes(sessaoExpirada)
+  } else if (nome === 'tipos') {
+    iniciarTipos(sessaoExpirada)
+  } else if (nome === 'racas') {
+    iniciarRacas(sessaoExpirada)
+  } else if (nome === 'animais-admin') {
+    iniciarAnimaisAdmin(sessaoExpirada)
+  } else if (nome === 'apadrinhamentos') {
+    iniciarApadrinhamentos(sessaoExpirada)
   }
 
   const botaoSair = document.querySelector('#sair')
@@ -86,6 +102,10 @@ function menuConta(nome, conectado) {
     <a href="#painel" class="${nome === 'painel' ? 'ativo' : ''}">Painel</a>
     <a href="#doadores" class="${nome === 'doadores' ? 'ativo' : ''}">Doadores</a>
     <a href="#doacoes" class="${nome === 'doacoes' ? 'ativo' : ''}">Doações</a>
+    <a href="#tipos" class="${nome === 'tipos' ? 'ativo' : ''}">Tipos</a>
+    <a href="#racas" class="${nome === 'racas' ? 'ativo' : ''}">Raças</a>
+    <a href="#animais-admin" class="${nome === 'animais-admin' ? 'ativo' : ''}">Animais (gestão)</a>
+    <a href="#apadrinhamentos" class="${nome === 'apadrinhamentos' ? 'ativo' : ''}">Apadrinhamentos</a>
     <button type="button" class="sair" id="sair">Sair</button>
   `
 }
@@ -196,10 +216,14 @@ function paginaPainel() {
         <p class="carregando">Carregando seus dados...</p>
       </div>
       <h2>Cadastros</h2>
-      <p>Gerencie os contatos de quem apoia a ONG e registre cada contribuição recebida.</p>
+      <p>Gerencie os doadores, as contribuições, os animais acolhidos e os vínculos de apadrinhamento.</p>
       <div class="atalhos-painel">
         <a class="botao-link" href="#doadores">Gerenciar doadores</a>
         <a class="botao-link" href="#doacoes">Gerenciar doações</a>
+        <a class="botao-link" href="#tipos">Tipos de animal</a>
+        <a class="botao-link" href="#racas">Raças</a>
+        <a class="botao-link" href="#animais-admin">Gerenciar animais</a>
+        <a class="botao-link" href="#apadrinhamentos">Apadrinhamentos</a>
       </div>
     </section>
   `
